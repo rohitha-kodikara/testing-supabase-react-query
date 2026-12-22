@@ -1,7 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getBooks } from "../services/apiBooks";
+import { deleteBook } from "../services/apiBooks";
+import { useState } from "react";
+import DeleteDialobBox from "./DeleteDialobBox";
 
 const Books = () => {
+  const [bookToDelete, setBookToDelete] = useState(null);
+
+  const queryClient = useQueryClient();
+
   const {
     data: books,
     isLoading,
@@ -11,11 +18,30 @@ const Books = () => {
     queryFn: getBooks,
   });
 
+  const {
+    mutate,
+    isLoading: isDeleting,
+    isError: isDeleteError,
+  } = useMutation({
+    mutationFn: (bookId) => deleteBook(bookId),
+    onSuccess: () => {
+      // Invalidate and refetch
+      queryClient.invalidateQueries({ queryKey: ["books"] });
+    },
+    onError: (error) => console.error(error.message),
+  });
+
   if (isLoading) {
     return <div>Loading...</div>;
   }
   if (isError) {
     return <div>Error fetching books.</div>;
+  }
+  if (isDeleteError) {
+    return <div>Error deleting book.</div>;
+  }
+  if (isDeleting) {
+    return <div>Deleting book...</div>;
   }
 
   return (
@@ -67,6 +93,9 @@ const Books = () => {
                         Edit
                       </button>
                       <button
+                        onClick={() => {
+                          setBookToDelete(book.id);
+                        }}
                         type="button"
                         aria-label={`Delete ${book.title}`}
                         className="rounded-md border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
@@ -81,6 +110,15 @@ const Books = () => {
           </table>
         </div>
       </section>
+      {bookToDelete && (
+        <DeleteDialobBox
+          onCancel={() => setBookToDelete(null)}
+          onConfirm={() => {
+            mutate(bookToDelete);
+            setBookToDelete(null);
+          }}
+        />
+      )}
     </main>
   );
 };
